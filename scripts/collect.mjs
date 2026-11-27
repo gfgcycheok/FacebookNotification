@@ -228,7 +228,8 @@ function buildEmail(data) {
       stale.map((p) => [esc(p.name), p.last_post_at ? p.last_post_at.slice(0, 10) : "None found", p.days_since_post ?? "–"]));
   }
   if (data.errors.length) html += `<h3>⚠️ Collection errors</h3><ul>${data.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>`;
-  if (process.env.DASHBOARD_URL) html += `<p><a href="${process.env.DASHBOARD_URL}">Open the dashboard →</a></p>`;
+  const dash = process.env.DASHBOARD_URL || "https://gfg-fb-monitor-2611.netlify.app";
+  html += `<p><a href="${dash}">Open the dashboard →</a></p>`;
   html += `</div>`;
 
   const bits = [];

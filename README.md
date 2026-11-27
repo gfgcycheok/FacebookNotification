@@ -33,7 +33,7 @@ Go to the repo's **Settings → Secrets and variables → Actions → New reposi
 | `META_TOKEN` | the system-user token from step 1 |
 | `ALERT_WEBHOOK` | `https://hook.us2.make.com/tf2ybtnbivbisxp6zdtnecig4nvj0pja` |
 
-Optional: on the **Variables** tab, add `DASHBOARD_URL` = your hosted dashboard link. It's included in the email.
+Dashboard: https://gfg-fb-monitor-2611.netlify.app (already linked in the alert email).
 
 ### 3. Turn on the Gmail alert in Make
 1. Authorise Gmail using the credential-request link Claude gave you.

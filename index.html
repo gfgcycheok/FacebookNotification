@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta Monitor – Payments, Posting & Inbox</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+    --good-text: #006c10; --accent: #257de0; --neutral: #9c9c9c;
+    --wash: rgba(11,11,11,0.04);
+  }
+  [data-theme="dark"] {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --good-text: #53c556; --accent: #338ced; --neutral: #666666;
+    --wash: rgba(255,255,255,0.05);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font-family: Calibri, "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--ink-2); margin-top: 4px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=search] { padding: 7px 10px; border: 1px solid var(--ring); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 220px; font: inherit; }
+  button, .btn { font: inherit; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); cursor: pointer; }
+  button:hover { background: var(--wash); }
+  label.toggle { display: flex; align-items: center; gap: 6px; color: var(--ink-2); cursor: pointer; }
+  .banner { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; border: 1px solid var(--ring); background: var(--surface); }
+  .banner.sample { border-left: 4px solid var(--warning); }
+  .banner.err { border-left: 4px solid var(--critical); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
+  .tile .k { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .tile .v { font-size: 32px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .note { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  section.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+  .card h2 { font-size: 16px; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+  .card .desc { color: var(--ink-2); margin: 0 0 12px; font-size: 13px; }
+  #payments, #posting, #inbox { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  tr:hover td { background: var(--wash); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid var(--ring); font-size: 12px; white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #fff; font-weight: 700; }
+  .dot.good { background: var(--good); } .dot.warning { background: var(--warning); color: #0b0b0b; }
+  .dot.serious { background: var(--serious); } .dot.critical { background: var(--critical); }
+  .dot.unknown { background: var(--neutral); }
+  /* posting bar */
+  .barcell { position: relative; width: 240px; min-width: 160px; }
+  .track { position: relative; height: 14px; }
+  .bar { position: absolute; left: 0; top: 2px; height: 10px; border-radius: 0 4px 4px 0; }
+  .tick { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 1px dashed var(--axis); }
+  .tick span { position: absolute; top: -14px; left: -6px; font-size: 10px; color: var(--ink-2); }
+  .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring);
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 280px; display: none; z-index: 10; }
+  .empty { padding: 18px; text-align: center; color: var(--ink-2); }
+  .setup ol { margin: 6px 0 0 18px; padding: 0; } .setup li { margin: 4px 0; }
+  footer { color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+  @media (max-width: 760px) { .hide-sm { display: none; } .barcell { width: 120px; min-width: 100px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Meta Monitor</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Filter by Page, account or business…" aria-label="Filter">
+      <label class="toggle"><input type="checkbox" id="issuesOnly"> Issues only</label>
+      <button id="reload" title="Reload data">↻ Refresh</button>
+      <button id="theme" title="Toggle dark mode">◐</button>
+    </div>
+  </header>
+
+  <div id="banner"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <h2>💳 Payments &amp; ad account status</h2>
+    <p class="desc">An account is flagged if it's disabled, unsettled, in its grace period, under review, at its spend cap, or had no spend yesterday.</p>
+    <div id="payments"></div>
+  </section>
+
+  <section class="card">
+    <h2>📅 Posting – days since last post</h2>
+    <p class="desc" id="postDesc"></p>
+    <div id="posting"></div>
+  </section>
+
+  <section class="card">
+    <h2>💬 Messenger inbox – unread conversations</h2>
+    <p class="desc" id="inboxDesc"></p>
+    <div id="inbox"></div>
+  </section>
+
+  <div id="errors"></div>
+  <footer>Data from the Meta Graph API, collected by GitHub Actions every 3 hours. Email alerts go out daily at 9:00 AM MYT. The page reloads its data every 5 minutes.</footer>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const SEV_ORDER = { critical: 0, serious: 1, warning: 2, unknown: 3, good: 4 };
+const SEV_ICON = { good: "✓", warning: "!", serious: "!", critical: "×", unknown: "?" };
+const SEV_LABEL = { good: "OK", warning: "Watch", serious: "Action needed", critical: "Urgent", unknown: "Unknown" };
+let DATA = null, SAMPLE = false;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const chip = (sev, text) => `<span class="chip"><span class="dot ${sev}" aria-hidden="true">${SEV_ICON[sev] || ""}</span>${esc(text ?? SEV_LABEL[sev])}</span>`;
+const money = (v, cur) => v == null ? "–" : `${cur || ""} ${Number(v).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const myt = (iso) => iso ? new Date(iso).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }) : "–";
+
+// ---- theme (wrapped storage: can be unavailable) ----
+function getStored(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function setStored(k, v) { try { localStorage.setItem(k, v); } catch {} }
+function applyTheme(t) { document.documentElement.dataset.theme = t; }
+applyTheme(getStored("mm-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("theme").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; applyTheme(t); setStored("mm-theme", t); };
+
+// ---- sample data (only shown when data.json is missing, clearly labelled) ----
+function sampleData() {
+  const d = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  return {
+    generated_at: new Date().toISOString(),
+    thresholds: { unread_alert_days: 3, post_warn_days: 3, post_alert_days: 7 },
+    ad_accounts: [
+      { id: "1001", name: "Sample Event Hall – Ads", business: "Sample Client A", currency: "MYR", status: "Unsettled (payment failed)", severity: "critical", flags: ["Unsettled (payment failed)"], balance_due: 1240.5, spend_yesterday: 0, funding: "Visa *1234", link: "#" },
+      { id: "1002", name: "Sample Confinement Centre", business: "Sample Client B", currency: "MYR", status: "In grace period (payment due)", severity: "serious", flags: ["In grace period (payment due)"], balance_due: 380, spend_yesterday: 95.2, funding: "Mastercard *5678", link: "#" },
+      { id: "1003", name: "Sample Hotel – Always On", business: "Sample Client C", currency: "MYR", status: "Active", severity: "warning", flags: ["No spend yesterday"], balance_due: 0, spend_yesterday: 0, funding: "Visa *9012", link: "#" },
+      { id: "1004", name: "Sample Wedding Venue", business: "Sample Client A", currency: "MYR", status: "Active", severity: "good", flags: [], balance_due: 56.1, spend_yesterday: 210.75, funding: "Visa *1234", link: "#" },
+    ],
+    pages: [
+      { id: "p1", name: "Sample Event Hall", page_link: "#", inbox_link: "#", last_post_at: d(9), last_post_link: "#", last_post_text: "Weekend packages now open…", days_since_post: 9, post_severity: "critical", unread_threads: 6, unread_over_limit: 4, oldest_unread_days: 8, inbox_severity: "critical" },
+      { id: "p2", name: "Sample Confinement Centre", page_link: "#", inbox_link: "#", last_post_at: d(4), last_post_link: "#", last_post_text: "Mummy care tips for week one", days_since_post: 4, post_severity: "warning", unread_threads: 2, unread_over_limit: 0, oldest_unread_days: 1, inbox_severity: "warning" },
+      { id: "p3", name: "Sample Hotel", page_link: "#", inbox_link: "#", last_post_at: d(0.4), last_post_link: "#", last_post_text: "Year-end staycation deal", days_since_post: 0, post_severity: "good", unread_threads: 0, unread_over_limit: 0, oldest_unread_days: null, inbox_severity: "good" },
+      { id: "p4", name: "Sample Wedding Venue", page_link: "#", inbox_link: "#", last_post_at: d(2), last_post_link: "#", last_post_text: "Real wedding feature: A & B", days_since_post: 2, post_severity: "good", unread_threads: 1, unread_over_limit: 1, oldest_unread_days: 5, inbox_severity: "critical" },
+    ],
+    errors: [],
+  };
+}
+
+// ---- load ----
+async function load() {
+  try {
+    const r = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    DATA = await r.json(); SAMPLE = false;
+  } catch (e) {
+    if (!DATA || SAMPLE) { DATA = sampleData(); SAMPLE = true; }
+  }
+  render();
+}
+$("reload").onclick = load;
+$("q").oninput = render;
+$("issuesOnly").onchange = render;
+setInterval(load, 5 * 60 * 1000);
+
+function matches(...fields) {
+  const q = $("q").value.trim().toLowerCase();
+  return !q || fields.some((f) => String(f || "").toLowerCase().includes(q));
+}
+
+function render() {
+  const d = DATA, t = d.thresholds;
+  const issuesOnly = $("issuesOnly").checked;
+  $("updated").textContent = (SAMPLE ? "Sample data · " : "Updated ") + myt(d.generated_at) + " MYT";
+  $("banner").innerHTML = SAMPLE ? `<div class="banner sample setup"><strong>⚠ SAMPLE DATA – not your accounts.</strong>
+    No <code>data.json</code> has been found yet. Real data appears here after the first GitHub Actions run, once the
+    <code>META_TOKEN</code> secret is set (see the README).</div>` : "";
+
+  // tiles
+  const payIssues = d.ad_accounts.filter((a) => a.severity === "critical" || a.severity === "serious");
+  const stale = d.pages.filter((p) => (p.days_since_post ?? 999) >= t.post_warn_days);
+  const over = d.pages.reduce((s, p) => s + (p.unread_over_limit || 0), 0);
+  const unreadAll = d.pages.reduce((s, p) => s + (p.unread_threads || 0), 0);
+  const tile = (sev, k, v, note) => `<div class="tile"><div class="k">${chip(sev, k)}</div><div class="v">${v}</div><div class="note">${note}</div></div>`;
+  $("tiles").innerHTML =
+    tile(payIssues.length ? "critical" : "good", "Payment issues", payIssues.length, `of ${d.ad_accounts.length} ad accounts`) +
+    tile(stale.length ? "warning" : "good", `No post in ${t.post_warn_days}+ days`, stale.length, `of ${d.pages.length} Pages`) +
+    tile(over ? "critical" : "good", `Unread over ${t.unread_alert_days} days`, over, "conversations (these trigger the email)") +
+    tile(unreadAll ? "warning" : "good", "All unread", unreadAll, "conversations across all Pages");
+
+  // payments
+  let accts = d.ad_accounts.filter((a) => matches(a.name, a.business, a.id));
+  if (issuesOnly) accts = accts.filter((a) => a.severity !== "good");
+  accts.sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity] || a.name.localeCompare(b.name));
+  $("payments").innerHTML = accts.length ? `<table><thead><tr>
+      <th>Ad account</th><th class="hide-sm">Business</th><th>Status</th><th class="num">Balance due</th>
+      <th class="num hide-sm">Spend yesterday</th><th class="hide-sm">Payment method</th><th></th></tr></thead><tbody>
+      ${accts.map((a) => `<tr>
+        <td><strong>${esc(a.name)}</strong><div class="muted small">act_${esc(a.id)}</div></td>
+        <td class="hide-sm muted">${esc(a.business)}</td>
+        <td>${chip(a.severity, a.flags.length ? a.flags.join(" · ") : a.status)}</td>
+        <td class="num">${money(a.balance_due, a.currency)}</td>
+        <td class="num hide-sm">${money(a.spend_yesterday, a.currency)}</td>
+        <td class="hide-sm muted">${esc(a.funding || "–")}</td>
+        <td><a href="${esc(a.link)}" target="_blank" rel="noopener">Billing ↗</a></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">${issuesOnly ? "No payment issues 🎉" : "No ad accounts found."}</div>`;
+
+  // posting
+  $("postDesc").textContent = `Amber after ${t.post_warn_days} days and red after ${t.post_alert_days} days without a post. The bar scale stops at 14 days.`;
+  let pages = d.pages.filter((p) => matches(p.name));
+  let postRows = issuesOnly ? pages.filter((p) => p.post_severity !== "good") : pages;
+  postRows = [...postRows].sort((a, b) => (b.days_since_post ?? 999) - (a.days_since_post ?? 999));
+  const MAX = 14, pct = (v) => Math.min(v, MAX) / MAX * 100;
+  const color = { good: "var(--good)", warning: "var(--warning)", critical: "var(--critical)" };
+  $("posting").innerHTML = postRows.length ? `<table><thead><tr><th>Page</th><th>Status</th><th class="num">Days</th>
+      <th class="barcell">0 → 14 days</th><th class="hide-sm">Last post</th></tr></thead><tbody>
+      ${postRows.map((p) => {
+        const days = p.days_since_post;
+        const label = p.post_severity === "unknown" ? "No access" : days == null ? "No posts found" : days === 0 ? "Today" : `${days} day${days > 1 ? "s" : ""} ago`;
+        return `<tr>
+          <td><a href="${esc(p.page_link)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a></td>
+          <td>${chip(p.post_severity, label)}</td>
+          <td class="num">${days ?? "–"}</td>
+          <td class="barcell"><div class="track" data-tip="${esc(p.name)}|${esc(label)}|${esc(myt(p.last_post_at))}">
+            <span class="tick" style="left:${pct(t.post_warn_days)}%"><span>${t.post_warn_days}d</span></span>
+            <span class="tick" style="left:${pct(t.post_alert_days)}%"><span>${t.post_alert_days}d</span></span>
+            <div class="bar" style="width:${days == null ? 100 : Math.max(pct(days), 1.5)}%;background:${color[p.post_severity] || "var(--neutral)"}"></div>
+          </div></td>
+          <td class="hide-sm">${p.last_post_link ? `<a href="${esc(p.last_post_link)}" target="_blank" rel="noopener">${esc(myt(p.last_post_at))}</a>` : "–"}
+            <div class="muted small">${esc(p.last_post_text)}</div></td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">${issuesOnly ? "Every Page has posted recently 🎉" : "No Pages found."}</div>`;
+
+  // inbox
+  $("inboxDesc").textContent = `Red means at least one conversation has been unread for over ${t.unread_alert_days} days. Those are included in the daily 9:00 AM email.`;
+  let inboxRows = issuesOnly ? pages.filter((p) => p.inbox_severity !== "good") : pages;
+  inboxRows = [...inboxRows].sort((a, b) => SEV_ORDER[a.inbox_severity] - SEV_ORDER[b.inbox_severity] || (b.unread_over_limit - a.unread_over_limit) || (b.unread_threads - a.unread_threads));
+  $("inbox").innerHTML = inboxRows.length ? `<table><thead><tr><th>Page</th><th>Status</th>
+      <th class="num">Unread</th><th class="num">Over ${t.unread_alert_days} days</th><th class="num">Oldest unread</th><th></th></tr></thead><tbody>
+      ${inboxRows.map((p) => `<tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${chip(p.inbox_severity, p.inbox_severity === "critical" ? "Overdue" : p.inbox_severity === "warning" ? "Unread" : p.inbox_severity === "unknown" ? "No access" : "Clear")}</td>
+        <td class="num">${p.unread_threads}</td>
+        <td class="num"><strong>${p.unread_over_limit}</strong></td>
+        <td class="num">${p.oldest_unread_days == null ? "–" : p.oldest_unread_days + " days"}</td>
+        <td><a href="${esc(p.inbox_link)}" target="_blank" rel="noopener">Open inbox ↗</a></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">${issuesOnly ? "Inbox zero across all Pages 🎉" : "No Pages found."}</div>`;
+
+  $("errors").innerHTML = d.errors?.length ? `<div class="banner err"><strong>Collection errors</strong> – usually a missing permission or a Page that isn't assigned to the system user.<ul>${d.errors.map((e) => `<li class="small">${esc(e)}</li>`).join("")}</ul></div>` : "";
+  bindTips();
+}
+
+// hover tooltip on posting bars (hit target = whole track row)
+function bindTips() {
+  const tip = $("tip");
+  document.querySelectorAll("[data-tip]").forEach((el) => {
+    el.onmousemove = (e) => {
+      const [name, label, when] = el.dataset.tip.split("|");
+      tip.innerHTML = `<strong>${esc(name)}</strong><br>${esc(label)}<br><span class="muted">Last post: ${esc(when)}</span>`;
+      tip.style.display = "block";
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 290) + "px";
+      tip.style.top = e.clientY + 14 + "px";
+    };
+    el.onmouseleave = () => (tip.style.display = "none");
+  });
+}
+
+load();
+</script>
+</body>
+</html>
